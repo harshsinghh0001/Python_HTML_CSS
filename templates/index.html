@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<html class="light" lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+  <title>Stock News Impact Analyzer — SignalStreet</title>
+  <meta name="description" content="Analyze financial news headlines and predict their market impact using our proprietary sentiment engine."/>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Serif:ital,wght@0,400;0,700;1,400;1,700&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet"/>
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          colors: {
+            "secondary": "#555f70",
+            "secondary-container": "#d6e0f4",
+            "error": "#ba1a1a",
+            "surface-variant": "#e0e3e5",
+            "on-secondary": "#ffffff",
+            "on-tertiary-fixed-variant": "#005137",
+            "error-container": "#ffdad6",
+            "on-primary-fixed-variant": "#324768",
+            "surface-tint": "#4a5f81",
+            "surface-container-high": "#e5e9eb",
+            "background": "#f7fafc",
+            "on-tertiary-container": "#199d6f",
+            "surface-container-highest": "#e0e3e5",
+            "outline": "#74777e",
+            "primary": "#000d22",
+            "on-primary-fixed": "#021c3a",
+            "on-error-container": "#93000a",
+            "on-primary-container": "#768baf",
+            "primary-fixed-dim": "#b2c7ef",
+            "secondary-fixed-dim": "#bdc7db",
+            "on-tertiary": "#ffffff",
+            "inverse-primary": "#b2c7ef",
+            "on-tertiary-fixed": "#002114",
+            "surface-container": "#ebeef0",
+            "surface-dim": "#d7dadc",
+            "on-secondary-fixed": "#121c2a",
+            "on-background": "#181c1e",
+            "inverse-on-surface": "#eef1f3",
+            "outline-variant": "#c4c6cf",
+            "surface-container-low": "#f1f4f6",
+            "primary-container": "#0a2342",
+            "on-secondary-fixed-variant": "#3d4757",
+            "surface-bright": "#f7fafc",
+            "on-error": "#ffffff",
+            "surface": "#f7fafc",
+            "surface-container-lowest": "#ffffff",
+            "inverse-surface": "#2d3133",
+            "tertiary": "#001008",
+            "on-surface-variant": "#44474e",
+            "secondary-fixed": "#d9e3f7",
+            "on-secondary-container": "#596374",
+            "on-primary": "#ffffff",
+            "primary-fixed": "#d5e3ff",
+            "on-surface": "#181c1e",
+            "tertiary-container": "#00291a",
+            "tertiary-fixed": "#85f8c4",
+            "tertiary-fixed-dim": "#68dba9"
+          },
+          borderRadius: { DEFAULT:"0.125rem", lg:"0.25rem", xl:"0.5rem", full:"0.75rem" },
+          fontFamily: { headline:["Noto Serif"], body:["Inter"], label:["Inter"] }
+        }
+      }
+    }
+  </script>
+  <style>
+    .material-symbols-outlined { font-variation-settings:'FILL' 0,'wght' 400,'GRAD' 0,'opsz' 24; }
+    body { font-family:'Inter',sans-serif; min-height:max(884px,100dvh); }
+    h1,h2,h3 { font-family:'Noto Serif',serif; }
+    .glass-card { background:rgba(255,255,255,0.85); backdrop-filter:blur(20px); -webkit-backdrop-filter:blur(20px); }
+    @keyframes pulse-dot { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:.5;transform:scale(1.4)} }
+    .live-dot { animation:pulse-dot 1.8s ease-in-out infinite; }
+    @keyframes float-up { 0%{opacity:0;transform:translateY(24px)} 100%{opacity:1;transform:translateY(0)} }
+    .fade-up { animation:float-up .7s ease forwards; }
+    .fade-up-d1 { animation-delay:.1s; opacity:0; }
+    .fade-up-d2 { animation-delay:.25s; opacity:0; }
+  </style>
+</head>
+
+<body class="bg-background text-on-surface min-h-screen pb-32">
+
+  <!-- ── Header ──────────────────────────────────────── -->
+  <header class="w-full top-0 sticky z-40 bg-[#f7fafc]">
+    <div class="flex justify-between items-center px-6 py-4 max-w-screen-xl mx-auto">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-full bg-primary-container flex items-center justify-center">
+          <span class="material-symbols-outlined text-on-primary-container text-xl" style="font-variation-settings:'FILL' 1;">show_chart</span>
+        </div>
+        <span class="font-['Noto_Serif'] font-bold text-2xl text-primary tracking-tight">SignalStreet</span>
+      </div>
+      <nav class="hidden md:flex items-center gap-6">
+        <a class="text-on-tertiary-container font-semibold border-b-2 border-on-tertiary-container pb-0.5" href="#">Insights</a>
+        <a class="text-secondary hover:bg-surface-container-high px-2 py-1 rounded transition-colors" href="#trending-section">Trending</a>
+        <a class="text-secondary hover:bg-surface-container-high px-2 py-1 rounded transition-colors" href="#">Saved</a>
+      </nav>
+      <button id="search-toggle" class="cursor-pointer active:scale-95 text-primary transition-transform">
+        <span class="material-symbols-outlined">search</span>
+      </button>
+    </div>
+    <div class="bg-surface-container-high h-px w-full opacity-60"></div>
+  </header>
+
+  <main class="max-w-screen-xl mx-auto px-6 py-12">
+
+    <!-- ── Hero / Search ─────────────────────────────── -->
+    <section class="mb-20">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
+
+        <!-- Left copy -->
+        <div class="lg:col-span-7 fade-up fade-up-d1 xl:pr-10">
+          <h1 class="text-5xl md:text-[64px] font-bold text-primary mb-6 leading-[1.1] tracking-tight">
+            Analyze Market<br/>
+            <span class="text-on-tertiary-container italic">Sentiments</span> with<br/>
+            Precision.
+          </h1>
+          <p class="text-secondary text-lg max-w-xl mb-10 leading-relaxed font-medium">
+            The Digital Curator for global equity markets. We dissect real-time news to reveal the underlying impact on your portfolio through our proprietary sentiment engine.
+          </p>
+          <form action="/analyze" method="POST">
+            <div class="flex flex-col sm:flex-row gap-4 max-w-2xl items-center">
+              <div class="relative flex-grow w-full">
+                <div class="absolute inset-y-0 left-4 flex items-center pointer-events-none text-outline-variant">
+                  <span class="material-symbols-outlined text-xl">search</span>
+                </div>
+                <input id="stock_ticker" name="stock_ticker" type="text" maxlength="10"
+                  class="w-full pl-12 pr-4 py-4 bg-surface-container-lowest rounded-md border border-outline-variant/30 focus:ring-2 focus:ring-primary focus:border-transparent shadow-sm text-on-surface placeholder:text-outline-variant transition-all font-semibold"
+                  placeholder="Enter stock ticker (e.g. AAPL, TSLA)"/>
+              </div>
+              <button type="submit"
+                class="bg-primary text-on-primary px-8 py-4 rounded-md font-semibold shadow-lg hover:shadow-xl hover:bg-primary-container active:scale-95 transition-all flex items-center justify-center gap-2 whitespace-nowrap w-full sm:w-auto">
+                Analyze News Impact
+                <span class="material-symbols-outlined text-lg" style="font-variation-settings:'FILL' 1;">auto_awesome</span>
+              </button>
+            </div>
+          </form>
+        </div>
+
+        <!-- Right image & badge -->
+        <div class="lg:col-span-5 relative fade-up fade-up-d2 mt-12 lg:mt-0 flex justify-center lg:justify-end">
+          <div class="relative inline-block group">
+            <!-- Main Hero Image -->
+            <div class="rounded-2xl shadow-2xl overflow-hidden border border-surface-container-high/20 bg-[#060a12]">
+              <img src="{{ url_for('static', filename='img/stock_chart.png') }}" alt="Stock Chart Interface" class="w-full max-w-[440px] h-[400px] object-cover transition-transform duration-700 group-hover:scale-105">
+            </div>
+            
+            <!-- Floating Badge -->
+            <div class="absolute -bottom-6 -left-8 bg-surface-container-lowest px-6 py-4 rounded-2xl shadow-2xl border border-outline-variant/10 flex flex-col gap-1 items-start whitespace-nowrap z-10 transition-transform duration-500 hover:-translate-y-2">
+              <div class="flex items-center gap-2">
+                <span class="material-symbols-outlined text-on-tertiary-container" style="font-variation-settings:'FILL' 1;">trending_up</span>
+                <span class="text-xl font-bold text-primary">+12.4%</span>
+              </div>
+              <span class="text-[10px] font-bold text-secondary uppercase tracking-widest mt-0.5">Sentiment Index</span>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- ── Real-time News Feed ────────────────────────── -->
+    <section class="mb-20" id="news-section">
+      <div class="flex items-end justify-between mb-8 border-b border-outline-variant/20 pb-4">
+        <div>
+          <h2 class="text-3xl font-bold text-primary">Real-time News</h2>
+          <p class="text-secondary font-medium mt-1">Live coverage and automated sentiment tagging</p>
+        </div>
+        <div class="flex gap-4 items-center">
+          <button id="feed-tab-all" onclick="setFeedFilter('all')"
+            class="text-xs font-bold uppercase tracking-widest text-primary border-b-2 border-primary pb-1 cursor-pointer">All Feed</button>
+          <button id="feed-tab-bullish" onclick="setFeedFilter('bullish')"
+            class="text-xs font-bold uppercase tracking-widest text-secondary opacity-50 hover:opacity-100 pb-1 cursor-pointer">Bullish</button>
+          <button id="feed-tab-bearish" onclick="setFeedFilter('bearish')"
+            class="text-xs font-bold uppercase tracking-widest text-secondary opacity-50 hover:opacity-100 pb-1 cursor-pointer">Bearish</button>
+        </div>
+      </div>
+
+      <!-- Skeleton -->
+      <div id="news-skeleton" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+        <div class="bg-surface-container-lowest p-6 rounded-xl animate-pulse h-56">
+          <div class="h-5 bg-surface-container-high rounded w-1/3 mb-6"></div>
+          <div class="h-4 bg-surface-container-high rounded w-full mb-2"></div>
+          <div class="h-4 bg-surface-container-high rounded w-4/5 mb-2"></div>
+          <div class="h-4 bg-surface-container-high rounded w-3/5"></div>
+        </div>
+        <div class="bg-surface-container-lowest p-6 rounded-xl animate-pulse h-56">
+          <div class="h-5 bg-surface-container-high rounded w-1/4 mb-6"></div>
+          <div class="h-4 bg-surface-container-high rounded w-full mb-2"></div>
+          <div class="h-4 bg-surface-container-high rounded w-3/4 mb-2"></div>
+          <div class="h-4 bg-surface-container-high rounded w-1/2"></div>
+        </div>
+        <div class="bg-surface-container-lowest p-6 rounded-xl animate-pulse h-56 hidden lg:block">
+          <div class="h-5 bg-surface-container-high rounded w-2/5 mb-6"></div>
+          <div class="h-4 bg-surface-container-high rounded w-full mb-2"></div>
+          <div class="h-4 bg-surface-container-high rounded w-4/5 mb-2"></div>
+          <div class="h-4 bg-surface-container-high rounded w-2/3"></div>
+        </div>
+      </div>
+
+      <!-- Live grid -->
+      <div id="news-grid" class="hidden grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8"></div>
+
+      <!-- Error -->
+      <div id="news-error" class="hidden text-center py-12 text-secondary">
+        <span class="material-symbols-outlined text-4xl block mb-3 text-outline">wifi_off</span>
+        <p class="font-medium">Failed to load news feed.</p>
+        <button onclick="loadFeed()" class="mt-4 text-on-tertiary-container text-sm font-semibold hover:underline">Retry</button>
+      </div>
+    </section>
+
+    <!-- ── Trending Stocks ──────────────────────────── -->
+    <section class="mb-20" id="trending-section">
+      <div class="mb-8">
+        <h2 class="text-3xl font-bold text-primary">Trending Stocks</h2>
+        <p class="text-secondary font-medium mt-1">High-impact movers in the last 24 hours</p>
+      </div>
+
+      <!-- Skeleton -->
+      <div id="trending-skeleton" class="grid grid-cols-1 md:grid-cols-4 gap-4">
+        <div class="md:col-span-2 bg-primary-container rounded-xl h-56 animate-pulse opacity-60"></div>
+        <div class="bg-surface-container-lowest rounded-xl h-56 animate-pulse"></div>
+        <div class="bg-surface-container-lowest rounded-xl h-56 animate-pulse"></div>
+        <div class="md:col-span-4 bg-surface-container-low rounded-xl h-24 animate-pulse"></div>
+      </div>
+
+      <!-- Live grid -->
+      <div id="trending-grid" class="hidden"></div>
+
+      <!-- Error -->
+      <div id="trending-error" class="hidden text-center py-12 text-secondary">
+        <span class="material-symbols-outlined text-4xl block mb-3 text-outline">bar_chart</span>
+        <p class="font-medium">Could not load trending stocks.</p>
+      </div>
+    </section>
+
+
+
+  </main>
+
+  <!-- ── Stocks Slide-Over Panel ──────────────────────── -->
+  <div id="stocks-panel-overlay" class="fixed inset-0 z-50 bg-primary/40 backdrop-blur-sm hidden opacity-0 transition-opacity duration-300" onclick="closeStocksPanel()"></div>
+  <aside id="stocks-panel" class="fixed top-0 right-0 h-full w-full max-w-md z-50 bg-surface shadow-2xl translate-x-full transition-transform duration-300 ease-in-out flex flex-col">
+    <div class="flex items-center justify-between px-6 py-5 border-b border-outline-variant/20">
+      <div>
+        <h2 class="text-xl font-bold text-primary">Market Explorer</h2>
+        <p class="text-xs text-secondary mt-0.5">Search stocks, crypto, indices & F/Os</p>
+      </div>
+      <button onclick="closeStocksPanel()" class="w-9 h-9 flex items-center justify-center rounded-full hover:bg-surface-container transition-colors">
+        <span class="material-symbols-outlined text-secondary">close</span>
+      </button>
+    </div>
+    <div class="flex-1 overflow-y-auto px-6 py-5">
+      
+      <!-- Custom Search -->
+      <div class="mb-6 relative">
+          <span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-outline-variant text-[20px]">search</span>
+          <input type="text" id="market-search" placeholder="Search symbol (e.g. BTCUSD, NIFTY)" class="w-full pl-10 pr-4 py-3 bg-surface-container-lowest border border-outline-variant/30 rounded-lg text-sm focus:ring-2 focus:ring-primary focus:border-transparent font-medium" onkeypress="if(event.key === 'Enter' && this.value.trim() !== '') { showTradingView(this.value.trim().toUpperCase()); this.blur(); }">
+      </div>
+
+      <!-- Quick categories -->
+      <div class="mb-6">
+         <p class="text-[10px] font-bold uppercase tracking-widest text-secondary mb-3">Popular Markets</p>
+         <div class="flex flex-wrap gap-2">
+           <button onclick="showTradingView('BINANCE:BTCUSDT')" class="text-xs bg-surface-container-low border border-outline-variant/20 px-3 py-1.5 rounded-full hover:bg-tertiary-fixed hover:text-on-tertiary-fixed-variant transition-colors font-semibold">Bitcoin (BTC)</button>
+           <button onclick="showTradingView('BINANCE:ETHUSDT')" class="text-xs bg-surface-container-low border border-outline-variant/20 px-3 py-1.5 rounded-full hover:bg-tertiary-fixed hover:text-on-tertiary-fixed-variant transition-colors font-semibold">Ethereum</button>
+           <button onclick="showTradingView('DJ:DJI')" class="text-xs bg-surface-container-low border border-outline-variant/20 px-3 py-1.5 rounded-full hover:bg-tertiary-fixed hover:text-on-tertiary-fixed-variant transition-colors font-semibold">Dow Jones</button>
+           <button onclick="showTradingView('NASDAQ:NDX')" class="text-xs bg-surface-container-low border border-outline-variant/20 px-3 py-1.5 rounded-full hover:bg-tertiary-fixed hover:text-on-tertiary-fixed-variant transition-colors font-semibold">Nasdaq 100</button>
+           <button onclick="showTradingView('NSE:NIFTY')" class="text-xs bg-surface-container-low border border-outline-variant/20 px-3 py-1.5 rounded-full hover:bg-tertiary-fixed hover:text-on-tertiary-fixed-variant transition-colors font-semibold">NIFTY 50</button>
+           <button onclick="showTradingView('CME_MINI:ES1!')" class="text-xs bg-surface-container-low border border-outline-variant/20 px-3 py-1.5 rounded-full hover:bg-tertiary-fixed hover:text-on-tertiary-fixed-variant transition-colors font-semibold">S&P 500 F/O</button>
+         </div>
+      </div>
+
+      <!-- Trending in News API Data -->
+      <div>
+         <p class="text-[10px] font-bold uppercase tracking-widest text-secondary mb-3">Trending in News</p>
+         <div id="stocksList">
+            <div class="flex items-center justify-center gap-3 py-6 text-secondary">
+               <span class="material-symbols-outlined animate-spin text-on-tertiary-container">progress_activity</span>
+               Loading latest…
+            </div>
+         </div>
+      </div>
+
+      <div id="tradingViewContainer" class="mt-8 hidden rounded-xl overflow-hidden border border-outline-variant/20 shadow-xl relative pb-2 bg-surface-container-low"></div>
+    </div>
+  </aside>
+
+  <!-- ── Bottom Nav ──────────────────────────────────── -->
+  <nav class="fixed bottom-0 w-full z-50 flex justify-around items-center px-4 pb-6 pt-3 bg-white rounded-t-xl shadow-[0_-4px_20px_rgba(0,13,34,0.06)] border-t border-surface-container-high/10">
+    <a class="flex flex-col items-center justify-center text-on-tertiary-container font-bold active:scale-90 transition-transform duration-200" href="#">
+      <span class="material-symbols-outlined mb-1" style="font-variation-settings:'FILL' 1;">auto_awesome</span>
+      <span class="text-[11px] font-medium tracking-wide uppercase">Insights</span>
+    </a>
+    <a class="flex flex-col items-center justify-center text-secondary opacity-70 hover:opacity-100 transition-all active:scale-90 duration-200" href="https://finance.yahoo.com/" target="_blank">
+      <span class="material-symbols-outlined mb-1">trending_up</span>
+      <span class="text-[11px] font-medium tracking-wide uppercase">Markets</span>
+    </a>
+    <button onclick="openStocksPanel()" class="flex flex-col items-center justify-center text-secondary opacity-70 hover:opacity-100 transition-all active:scale-90 duration-200">
+      <span class="material-symbols-outlined mb-1">bar_chart</span>
+      <span class="text-[11px] font-medium tracking-wide uppercase">Stocks</span>
+    </button>
+  </nav>
+
+  <script>
+    // ══ Stocks slide-over panel ═══════════════════════
+    const panel = document.getElementById('stocks-panel');
+    const overlay = document.getElementById('stocks-panel-overlay');
+    let stocksLoaded = false;
+
+    function openStocksPanel() {
+      overlay.classList.remove('hidden');
+      requestAnimationFrame(() => {
+        overlay.classList.remove('opacity-0');
+        panel.classList.remove('translate-x-full');
+      });
+      if (!stocksLoaded) loadStocks();
+    }
+
+    function closeStocksPanel() {
+      overlay.classList.add('opacity-0');
+      panel.classList.add('translate-x-full');
+      setTimeout(() => overlay.classList.add('hidden'), 300);
+    }
+
+    function loadStocks() {
+      stocksLoaded = true;
+      fetch('/api/stocks')
+        .then(r => r.json())
+        .then(data => {
+          const list = document.getElementById('stocksList');
+          if (data.status === 'success' && data.stocks.length > 0) {
+            list.innerHTML = '<div class="grid grid-cols-3 gap-3">' +
+              data.stocks.map(t =>
+                '<button onclick="showTradingView(\'' + t + '\')" class="bg-surface-container-lowest border border-outline-variant/20 hover:border-on-tertiary-container hover:bg-tertiary-fixed/20 rounded-xl py-3 px-2 text-center transition-all group"><span class="font-bold text-primary text-sm group-hover:text-on-tertiary-fixed-variant">' + t + '</span></button>'
+              ).join('') + '</div>';
+          } else {
+            list.innerHTML = '<p class="text-center text-secondary py-12">No stocks found in recent news.</p>';
+          }
+        })
+        .catch(() => {
+          document.getElementById('stocksList').innerHTML = '<p class="text-center text-error py-12">Failed to load stocks.</p>';
+        });
+    }
+
+    function showTradingView(ticker) {
+      const container = document.getElementById('tradingViewContainer');
+      container.classList.remove('hidden');
+      container.innerHTML =
+        '<div class="bg-surface-container-low px-5 py-3 flex items-center gap-2 border-b border-outline-variant/20">' +
+        '<span class="material-symbols-outlined text-on-tertiary-container text-sm" style="font-variation-settings:\'FILL\' 1;">show_chart</span>' +
+        '<span class="font-bold text-primary text-sm">Live chart — <span class="text-on-tertiary-container">' + ticker + '</span></span></div>' +
+        '<div id="tv-widget" style="height:360px;"></div>';
+
+      if (window.tvWidgetScript) window.tvWidgetScript.remove();
+      const script = document.createElement('script');
+      script.async = true;
+      script.src = 'https://s3.tradingview.com/tv.js';
+      script.onload = function() {
+        new TradingView.widget({
+          width:"100%", height:360, symbol:ticker, interval:"D",
+          timezone:"Etc/UTC", theme:"light", style:"1", locale:"en",
+          toolbar_bg:"#f1f3f6", enable_publishing:false,
+          hide_top_toolbar:false, save_image:false, container_id:"tv-widget"
+        });
+      };
+      document.body.appendChild(script);
+      window.tvWidgetScript = script;
+    }
+
+    // ══ Live Feed ═════════════════════════════════════
+    let allFeedItems = [];
+
+    async function loadFeed() {
+      show('news-skeleton'); hide('news-grid'); hide('news-error');
+      show('trending-skeleton'); hide('trending-grid'); hide('trending-error');
+      try {
+        const res = await fetch('/api/feed');
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const data = await res.json();
+        if (data.status !== 'success') throw new Error(data.message || 'API error');
+        allFeedItems = data.feed || [];
+        renderNews(allFeedItems);
+        renderTrending(data.trending || [], data.insight || '');
+      } catch(err) {
+        console.error(err);
+        hide('news-skeleton'); show('news-error');
+        hide('trending-skeleton'); show('trending-error');
+      }
+    }
+
+    function show(id) { document.getElementById(id).classList.remove('hidden'); }
+    function hide(id) { document.getElementById(id).classList.add('hidden'); }
+
+    // ── News filter tabs ───────────────────────────────
+    function setFeedFilter(filter) {
+      ['all','bullish','bearish'].forEach(f => {
+        const el = document.getElementById('feed-tab-' + f);
+        if (f === filter) {
+          el.classList.add('text-primary','border-b-2','border-primary');
+          el.classList.remove('text-secondary','opacity-50');
+        } else {
+          el.classList.remove('text-primary','border-b-2','border-primary');
+          el.classList.add('text-secondary','opacity-50');
+        }
+      });
+      const filtered = filter === 'all' ? allFeedItems : allFeedItems.filter(i => i.sentiment_label === filter);
+      renderNews(filtered);
+    }
+
+    // ── Render news cards ─────────────────────────────
+    function renderNews(items) {
+      hide('news-skeleton'); hide('news-error');
+      const grid = document.getElementById('news-grid');
+      if (!items || items.length === 0) {
+        grid.innerHTML = '<div class="col-span-3 text-center py-12 text-secondary"><span class="material-symbols-outlined text-4xl block mb-3 text-outline">newspaper</span><p class="font-medium">No headlines for this filter.</p></div>';
+        show('news-grid');
+        return;
+      }
+      grid.innerHTML = items.slice(0,9).map(function(item) {
+        var minsText = item.minutes_ago === 0 ? 'just now' : item.minutes_ago + 'm ago';
+        var badge, border;
+        if (item.sentiment_label === 'bullish') {
+          badge = '<span class="inline-flex items-center gap-1 px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider" style="background:#85f8c4;color:#005137;"><span class="material-symbols-outlined text-xs" style="font-variation-settings:\'FILL\' 1;">bolt</span>Bullish Impact</span>';
+          border = '';
+        } else if (item.sentiment_label === 'bearish') {
+          badge = '<span class="inline-flex items-center gap-1 px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider" style="background:#ffdad6;color:#93000a;"><span class="material-symbols-outlined text-xs" style="font-variation-settings:\'FILL\' 1;">trending_down</span>Bearish Signal</span>';
+          border = 'border-l-4 border-[#ba1a1a]';
+        } else {
+          badge = '<span class="inline-flex items-center gap-1 px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-surface-container-high text-secondary">Neutral</span>';
+          border = 'border-l-4 border-[#c4c6cf]';
+        }
+        var tickers = (item.tickers||[]).map(function(t){ return '<span class="font-bold text-xs text-primary bg-surface-container rounded-lg px-2 py-1">$'+t+'</span>'; }).join('');
+        var summary = item.summary ? '<p class="text-secondary text-sm leading-relaxed mb-5 flex-grow">'+item.summary+'</p>' : '';
+        return '<div class="bg-surface-container-lowest p-6 rounded-xl '+border+' hover:bg-surface-container-high transition-all duration-300 cursor-pointer flex flex-col h-full group" onclick="window.location=\'/analyze\'">'
+          + '<div class="flex justify-between items-start mb-5">'+badge+'<span class="text-secondary text-[11px] font-medium ml-3 shrink-0">'+minsText+'</span></div>'
+          + '<h3 class="text-base font-bold text-primary leading-snug mb-3 group-hover:text-on-tertiary-container transition-colors flex-grow">'+item.headline+'</h3>'
+          + summary
+          + (tickers ? '<div class="flex items-center gap-2 mt-auto flex-wrap">'+tickers+'</div>' : '')
+          + '</div>';
+      }).join('');
+      show('news-grid');
+    }
+
+    // ── Render trending bento grid ────────────────────
+    var ICONS = {AAPL:'devices',MSFT:'cloud_queue',GOOGL:'search',AMZN:'shopping_cart',TSLA:'ev_station',META:'groups',NVDA:'memory',NFLX:'movie',AMD:'developer_board',INTC:'developer_board',JPM:'account_balance',BAC:'account_balance',GS:'account_balance',XOM:'local_gas_station',CVX:'local_gas_station',JNJ:'medical_services',PFE:'medical_services',KO:'sports_bar',WMT:'local_grocery_store',SPY:'trending_up',QQQ:'show_chart'};
+
+    function renderTrending(stocks, insight) {
+      hide('trending-skeleton');
+      var grid = document.getElementById('trending-grid');
+      if (!stocks || stocks.length === 0) { show('trending-error'); return; }
+
+      var featured = stocks[0];
+      var rest = stocks.slice(1,4);
+      var fIcon = ICONS[featured.ticker] || 'show_chart';
+
+      var html = '<div class="grid grid-cols-1 md:grid-cols-4 gap-4">';
+
+      // Featured card
+      html += '<div class="md:col-span-2 bg-primary-container p-8 rounded-xl flex flex-col justify-between min-h-[220px] relative overflow-hidden group cursor-pointer" onclick="window.location=\'/analyze?ticker='+featured.ticker+'\'">'
+        + '<div class="absolute right-[-20px] top-[-20px] opacity-10 group-hover:scale-110 transition-transform duration-500 pointer-events-none"><span class="material-symbols-outlined text-[120px]" style="color:#d5e3ff;">'+fIcon+'</span></div>'
+        + '<div><div class="flex items-center gap-3 mb-2"><h4 class="font-bold text-3xl" style="color:#d5e3ff;">'+featured.ticker+'</h4>'
+        + '<span class="text-xs font-bold px-2 py-0.5 rounded" style="background:#85f8c4;color:#005137;">'+featured.score+'</span></div>'
+        + '<p style="color:#768baf;" class="font-medium text-sm">'+featured.company+'</p></div>'
+        + '<div class="mt-8"><p class="text-xs font-bold uppercase tracking-widest mb-2" style="color:#768baf;">Sentiment from '+featured.total+' headline'+(featured.total!==1?'s':'')+'</p>'
+        + '<div class="flex gap-3">'
+        + '<span class="text-xs font-bold px-2 py-1 rounded" style="background:#85f8c4;color:#005137;">↑ '+featured.rise+'</span>'
+        + '<span class="text-xs font-bold px-2 py-1 rounded" style="background:#ffdad6;color:#93000a;">↓ '+featured.fall+'</span>'
+        + '<span class="text-xs font-bold px-2 py-1 rounded bg-surface-container-high text-secondary">~ '+featured.stable+'</span>'
+        + '</div></div></div>';
+
+      // Small cards
+      rest.forEach(function(s) {
+        var icon = ICONS[s.ticker] || 'show_chart';
+        var scoreColor = s.dominant==='bullish'?'#199d6f':s.dominant==='bearish'?'#ba1a1a':'#555f70';
+        html += '<div class="bg-surface-container-lowest p-6 rounded-xl flex flex-col justify-between border-l-2 border-[#85f8c4] transition-all hover:-translate-y-1 cursor-pointer" onclick="window.location=\'/analyze?ticker='+s.ticker+'\'">'
+          + '<div class="flex justify-between items-start"><div><h4 class="font-bold text-xl text-primary">'+s.ticker+'</h4><p class="text-secondary text-xs uppercase tracking-tighter mt-0.5">'+s.company+'</p></div>'
+          + '<span class="font-bold text-sm" style="color:'+scoreColor+';">'+s.score+'</span></div>'
+          + '<div class="mt-6 flex items-center justify-center h-12 opacity-30"><span class="material-symbols-outlined text-4xl text-primary">'+icon+'</span></div>'
+          + '</div>';
+      });
+
+      // Empty slot fillers
+      for (var i = rest.length; i < 3; i++) {
+        html += '<div class="bg-surface-container-lowest rounded-xl flex items-center justify-center min-h-[180px] border border-outline-variant/10"><span class="material-symbols-outlined text-3xl text-outline">bar_chart</span></div>';
+      }
+
+      // Editorial insight
+      html += '<div class="md:col-span-4 bg-surface-container-low p-8 rounded-xl">'
+        + '<div class="flex items-center gap-3 mb-4"><span class="material-symbols-outlined text-on-tertiary-container">auto_awesome</span>'
+        + '<span class="text-xs font-bold uppercase tracking-widest text-secondary">Editorial Insight</span></div>'
+        + '<p class="text-lg font-[\'Noto_Serif\'] text-primary leading-relaxed">'+insight+'</p></div>';
+
+      html += '</div>';
+      grid.innerHTML = html;
+      show('trending-grid');
+    }
+
+    document.addEventListener('DOMContentLoaded', loadFeed);
+  </script>
+</body>
+</html>
