@@ -7,8 +7,37 @@ from stock_analyzer import analyze_headline_impact
 import pandas as pd
 from datetime import datetime
 import json
+import nltk
+import logging
 
 app = Flask(__name__)
+
+# Configure logging
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
+
+# Initialize NLTK data and model on startup
+def initialize_app():
+    """Initialize required NLTK data and sentiment model on startup."""
+    try:
+        logger.info("Downloading NLTK data...")
+        nltk.download('punkt', quiet=True)
+        nltk.download('stopwords', quiet=True)
+        nltk.download('punkt_tab', quiet=True)
+        logger.info("NLTK data downloaded successfully")
+    except Exception as e:
+        logger.warning(f"NLTK download warning: {e}")
+    
+    try:
+        logger.info("Loading sentiment model...")
+        from sentiment_model import load_model
+        load_model()
+        logger.info("Sentiment model loaded successfully")
+    except Exception as e:
+        logger.error(f"Model loading error: {e}")
+
+# Initialize on import
+initialize_app()
 
 @app.route('/')
 def index():
@@ -26,7 +55,7 @@ def analyze():
             stock_ticker = request.args.get('stock_ticker', '').upper().strip()
         
         # Fetch headlines
-        print("Fetching headlines...")
+        logger.info("Fetching headlines...")
         headlines = fetch_headlines()
         
         if not headlines:
@@ -135,7 +164,7 @@ def analyze():
                              analysis_time=datetime.now().strftime("%Y-%m-%d %H:%M:%S"))
     
     except Exception as e:
-        print(f"Error in analyze route: {str(e)}")
+        logger.error(f"Error in analyze route: {str(e)}", exc_info=True)
         return render_template('error.html', error=str(e))
 
 @app.route('/api/analyze', methods=['GET'])
@@ -342,7 +371,7 @@ def api_feed():
         })
 
     except Exception as e:
-        print(f"Feed API error: {e}")
+        logger.error(f"Feed API error: {e}", exc_info=True)
         return jsonify({'status': 'error', 'message': str(e)}), 500
 
 

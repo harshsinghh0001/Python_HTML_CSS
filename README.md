@@ -44,6 +44,31 @@ python app.py
 
 The application will be available at: **http://localhost:5000**
 
+## ⚠️ Important: First-Time Setup
+
+**Before running the application for the first time**, you must run the setup script to download NLTK data and initialize the sentiment model:
+
+```bash
+python setup.py
+```
+
+This step is critical for production deployments to avoid HTTP 500 errors.
+
+### Alternative Startup Methods
+
+**Using startup scripts (recommended):**
+```bash
+# Windows
+start.bat           # Development mode
+start.bat production # Production mode with gunicorn
+
+# Linux/Mac
+./start.sh           # Development mode
+./start.sh production # Production mode with gunicorn
+```
+
+These scripts automatically run the setup before starting the server.
+
 ### 3. Usage
 
 #### Web Interface
